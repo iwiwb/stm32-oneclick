@@ -179,7 +179,10 @@ async function initExtensionContinue(toolchain: import('./types').ToolchainConfi
         await runBuild(toolchain.cmakeExe, config.buildDir, workspaceRoot);
     }
 
-    ensureOpenocdConfig(config.mcu, config.programmer, toolchain.openocdConfigDir);
+    // 生成所有编程器的 OpenOCD 配置文件（不止当前选中的）
+    for (const prog of ['dap', 'stlink', 'jlink'] as const) {
+        ensureOpenocdConfig(config.mcu, prog, toolchain.openocdConfigDir);
+    }
     syncLaunchJson(config, toolchain);
     syncTasksJson(config, toolchain);
 
@@ -383,8 +386,10 @@ async function handleSetup(): Promise<void> {
         statusBar.updateMcu(config.mcu);
         statusBar.updateProgrammer(config.programmer);
         statusBar.show();
-        // 同步生成文件
-        ensureOpenocdConfig(config.mcu, config.programmer, toolchain.openocdConfigDir);
+        // 同步生成文件：所有编程器
+        for (const prog of ['dap', 'stlink', 'jlink'] as const) {
+            ensureOpenocdConfig(config.mcu, prog, toolchain.openocdConfigDir);
+        }
         syncLaunchJson(config, toolchain);
         syncTasksJson(config, toolchain);
         vscode.window.showInformationMessage('设置已更新，launch.json / tasks.json 已同步');

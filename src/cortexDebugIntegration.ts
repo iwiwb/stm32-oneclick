@@ -79,7 +79,7 @@ export function syncLaunchJson(
             // ST-Link 专用：SWV 实时变量监控
             swvConfig,
             openOCDLaunchCommands: [
-                `tpiu config internal /tmp/swv-${config.projectName || 'stm32'}.trace uart off ${cpuFreq} 2000000`,
+                `tpiu config internal ${workspaceRoot.replace(/\\/g, '/')}/.vscode/swv.trace uart off ${cpuFreq} 2000000`,
                 'itm ports on',
             ],
         },
