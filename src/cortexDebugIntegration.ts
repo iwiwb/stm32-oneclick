@@ -54,12 +54,20 @@ export function syncLaunchJson(
         rtos: 'FreeRTOS',
     };
 
-    // ST-Link SWV 实时变量监控（无需断点，通过 SWO 引脚持续输出）
-    const swvConfig: any = {
+    // ST-Link SWO 实时变量监控
+    const swoConfig: any = {
         enabled: true,
         cpuFrequency: cpuFreq,
-        swvFrequency: 2000000,
-        graphConfig: [],
+        swoFrequency: 2000000,
+        source: 'probe',
+        decoders: [
+            {
+                type: 'console',
+                label: 'ITM Port 0',
+                port: 0,
+                showOnStartup: true,
+            },
+        ],
     };
 
     const managedConfigs = [
@@ -76,13 +84,7 @@ export function syncLaunchJson(
             configFiles: [
                 path.join(toolchain.openocdConfigDir, `${mcuLower}_stlink.cfg`).replace(/\\/g, '/'),
             ],
-            // ST-Link 专用：SWV 实时变量监控
-            swvConfig,
-            // SWV: 通过内部管道 (-) 传给 Cortex-Debug，无需文件
-            openOCDLaunchCommands: [
-                `tpiu config internal - uart off ${cpuFreq} 2000000`,
-                'itm ports on',
-            ],
+            swoConfig,
         },
     ];
 
