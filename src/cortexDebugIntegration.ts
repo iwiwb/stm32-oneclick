@@ -78,8 +78,9 @@ export function syncLaunchJson(
             ],
             // ST-Link 专用：SWV 实时变量监控
             swvConfig,
+            // SWV: 通过内部管道 (-) 传给 Cortex-Debug，无需文件
             openOCDLaunchCommands: [
-                `tpiu config internal ${workspaceRoot.replace(/\\/g, '/')}/.vscode/swv.trace uart off ${cpuFreq} 2000000`,
+                `tpiu config internal - uart off ${cpuFreq} 2000000`,
                 'itm ports on',
             ],
         },
