@@ -35,10 +35,11 @@ export function syncLaunchJson(
 
     // 自动查找 SVD 文件（外设寄存器视图）
     const svdFilePath = findSvdFile(toolchain, config);
+    const cpuFreq = getCpuFrequency(config.mcu);
 
     // 生成新配置
     const mcuLower = config.mcu.toLowerCase().replace('stm32', 'stm32');
-    const debugConfig: any = {
+    const baseConfig: any = {
         cwd: '${workspaceFolder}',
         executable: `\${workspaceFolder}/${actualElfPath}`,
         request: 'launch',
@@ -49,24 +50,37 @@ export function syncLaunchJson(
         runToEntryPoint: 'main',
         preLaunchTask: 'STM32: 编译',
         armToolchainPath: toolchain.armToolchainBin,
-        // 外设寄存器视图
         svdFile: svdFilePath,
-        // 启用 FreeRTOS 内核感知调试
         rtos: 'FreeRTOS',
     };
+
+    // ST-Link SWV 实时变量监控（无需断点，通过 SWO 引脚持续输出）
+    const swvConfig: any = {
+        enabled: true,
+        cpuFrequency: cpuFreq,
+        swvFrequency: 2000000,
+        graphConfig: [],
+    };
+
     const managedConfigs = [
         {
             name: `[STM32 OneClick] ${config.mcu} Debug (DAP)`,
-            ...debugConfig,
+            ...baseConfig,
             configFiles: [
                 path.join(toolchain.openocdConfigDir, `${mcuLower}_daplink.cfg`).replace(/\\/g, '/'),
             ],
         },
         {
             name: `[STM32 OneClick] ${config.mcu} Debug (ST-Link)`,
-            ...debugConfig,
+            ...baseConfig,
             configFiles: [
                 path.join(toolchain.openocdConfigDir, `${mcuLower}_stlink.cfg`).replace(/\\/g, '/'),
+            ],
+            // ST-Link 专用：SWV 实时变量监控
+            swvConfig,
+            openOCDLaunchCommands: [
+                `tpiu config internal /tmp/swv-${config.projectName || 'stm32'}.trace uart off ${cpuFreq} 2000000`,
+                'itm ports on',
             ],
         },
     ];
@@ -151,6 +165,18 @@ export function syncTasksJson(
         fs.mkdirSync(vscodeDir, { recursive: true });
         fs.writeFileSync(tasksPath, JSON.stringify(existing, null, 4) + '\n', 'utf-8');
     } catch { /* 忽略写入错误 */ }
+}
+
+/** CPU 频率 (Hz) — 用于 SWV 配置 */
+function getCpuFrequency(mcu: string): number {
+    const freq: Record<string, number> = {
+        'STM32F0': 48000000, 'STM32F1': 72000000, 'STM32F2': 120000000,
+        'STM32F3': 72000000, 'STM32F4': 168000000, 'STM32F7': 216000000,
+        'STM32G0': 64000000, 'STM32G4': 170000000, 'STM32H7': 480000000,
+        'STM32L0': 32000000, 'STM32L1': 32000000, 'STM32L4': 80000000,
+        'STM32L5': 110000000, 'STM32U5': 160000000,
+    };
+    return freq[mcu] || 72000000;
 }
 
 /** 自动查找匹配的 SVD 文件（用于外设寄存器视图） */
