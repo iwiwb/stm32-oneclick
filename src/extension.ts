@@ -198,14 +198,65 @@ async function handleBuild(): Promise<void> {
     if (!workspaceRoot) return;
     statusBar.setBusy(true);
     try {
+        // 编译前自动保存所有未保存的文件
+        await vscode.workspace.saveAll(false);
+
         const success = await runBuild(toolchain.cmakeExe, config.buildDir, workspaceRoot);
         if (success) {
-            vscode.window.setStatusBarMessage('编译成功', 3000);
+            // 显示编译结果 + 内存占用
+            showBuildResult(workspaceRoot);
             autoSyncAfterBuild(workspaceRoot);
         }
     } finally {
         statusBar.setBusy(false);
     }
+}
+
+/** 解析 Ninja 输出中的内存占用并显示 */
+function showBuildResult(workspaceRoot: string): void {
+    // 从编译输出解析内存占用（已由 buildRunner 写入 outputChannel）
+    // 同时检查 .map 文件或 build 输出日志
+    const fs = require('fs');
+    const path = require('path');
+    const config = configManager.load();
+    const buildDir = path.join(workspaceRoot, config.buildDir);
+
+    // 尝试读取 .map 文件获取内存信息
+    const mapFiles = findFiles(buildDir, '.map');
+    let ramInfo = '', flashInfo = '';
+    for (const map of mapFiles.slice(0, 1)) {
+        try {
+            const content = fs.readFileSync(map, 'utf-8');
+            const ramMatch = content.match(/RAM:\s+(\d+)\s+[Kk]B/);
+            const flashMatch = content.match(/FLASH:\s+(\d+)\s+[Kk]B/);
+            if (ramMatch) ramInfo = ramMatch[0];
+            if (flashMatch) flashInfo = flashMatch[0];
+        } catch {}
+    }
+    if (ramInfo || flashInfo) {
+        const msg = `编译成功 (${flashInfo} / ${ramInfo})`;
+        vscode.window.setStatusBarMessage(msg, 5000);
+        appendLine(`[INFO] ${msg}`);
+    } else {
+        vscode.window.setStatusBarMessage('编译成功', 3000);
+    }
+}
+
+function findFiles(dir: string, ext: string): string[] {
+    const fs = require('fs');
+    const path = require('path');
+    const results: string[] = [];
+    try {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const fp = path.join(dir, entry.name);
+            if (entry.isDirectory() && entry.name !== 'node_modules' && entry.name !== '.git') {
+                results.push(...findFiles(fp, ext));
+            } else if (entry.name.endsWith(ext)) {
+                results.push(fp);
+            }
+        }
+    } catch {}
+    return results;
 }
 
 /** 编译后自动检查：如果 ELF 路径和配置不一致则自动修正 */
@@ -264,12 +315,15 @@ async function handleBuildFlash(): Promise<void> {
 
     statusBar.setBusy(true);
     try {
+        // 编译前自动保存所有未保存的文件
+        await vscode.workspace.saveAll(false);
+
         const buildOk = await runBuild(toolchain.cmakeExe, config.buildDir, workspaceRoot);
         if (!buildOk) {
             vscode.window.showErrorMessage('编译失败，取消烧录');
             return;
         }
-        // 编译后自动同步路径
+        showBuildResult(workspaceRoot);
         autoSyncAfterBuild(workspaceRoot);
         const result = await runFlash(
             toolchain.openocdExe, toolchain.openocdScripts,

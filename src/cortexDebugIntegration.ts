@@ -33,40 +33,41 @@ export function syncLaunchJson(
     const actualBuildDir = detectBuildDir(workspaceRoot, config.buildDir);
     const actualElfPath = detectElfPath(workspaceRoot, actualBuildDir, config.elfPath);
 
+    // 自动查找 SVD 文件（外设寄存器视图）
+    const svdFilePath = findSvdFile(toolchain, config);
+
     // 生成新配置
     const mcuLower = config.mcu.toLowerCase().replace('stm32', 'stm32');
+    const debugConfig: any = {
+        cwd: '${workspaceFolder}',
+        executable: `\${workspaceFolder}/${actualElfPath}`,
+        request: 'launch',
+        type: 'cortex-debug',
+        servertype: 'openocd',
+        serverpath: toolchain.openocdExe,
+        searchDir: [toolchain.openocdScripts],
+        runToEntryPoint: 'main',
+        preLaunchTask: 'STM32: 编译',
+        armToolchainPath: toolchain.armToolchainBin,
+        // 外设寄存器视图
+        svdFile: svdFilePath,
+        // 启用 FreeRTOS 内核感知调试
+        rtos: 'FreeRTOS',
+    };
     const managedConfigs = [
         {
             name: `[STM32 OneClick] ${config.mcu} Debug (DAP)`,
-            cwd: '${workspaceFolder}',
-            executable: `\${workspaceFolder}/${actualElfPath}`,
-            request: 'launch',
-            type: 'cortex-debug',
-            servertype: 'openocd',
-            serverpath: toolchain.openocdExe,
+            ...debugConfig,
             configFiles: [
                 path.join(toolchain.openocdConfigDir, `${mcuLower}_daplink.cfg`).replace(/\\/g, '/'),
             ],
-            searchDir: [toolchain.openocdScripts],
-            runToEntryPoint: 'main',
-            preLaunchTask: 'STM32: 编译',
-            armToolchainPath: toolchain.armToolchainBin,
         },
         {
             name: `[STM32 OneClick] ${config.mcu} Debug (ST-Link)`,
-            cwd: '${workspaceFolder}',
-            executable: `\${workspaceFolder}/${actualElfPath}`,
-            request: 'launch',
-            type: 'cortex-debug',
-            servertype: 'openocd',
-            serverpath: toolchain.openocdExe,
+            ...debugConfig,
             configFiles: [
                 path.join(toolchain.openocdConfigDir, `${mcuLower}_stlink.cfg`).replace(/\\/g, '/'),
             ],
-            searchDir: [toolchain.openocdScripts],
-            runToEntryPoint: 'main',
-            preLaunchTask: 'STM32: 编译',
-            armToolchainPath: toolchain.armToolchainBin,
         },
     ];
 
@@ -150,4 +151,21 @@ export function syncTasksJson(
         fs.mkdirSync(vscodeDir, { recursive: true });
         fs.writeFileSync(tasksPath, JSON.stringify(existing, null, 4) + '\n', 'utf-8');
     } catch { /* 忽略写入错误 */ }
+}
+
+/** 自动查找匹配的 SVD 文件（用于外设寄存器视图） */
+function findSvdFile(toolchain: ToolchainConfig, config: ProjectConfig): string {
+    const cltRoot = path.dirname(path.dirname(toolchain.armToolchainBin));
+    const svdDir = path.join(cltRoot, 'STMicroelectronics_CMSIS_SVD');
+    if (!fs.existsSync(svdDir)) return '';
+    try {
+        const entries = fs.readdirSync(svdDir);
+        const mcuFamily = config.mcu.slice(0, 7);
+        for (const entry of entries) {
+            if (entry.toUpperCase().includes(mcuFamily.toUpperCase())) {
+                return path.join(svdDir, entry).replace(/\\/g, '/');
+            }
+        }
+    } catch {}
+    return '';
 }
