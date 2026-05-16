@@ -4,7 +4,7 @@ import { StatusBarManager } from './statusBarManager';
 import { detectProject } from './projectDetector';
 import { runBuild } from './buildRunner';
 import { runFlash } from './flashRunner';
-import { ensureOpenocdConfig } from './openocdConfigGenerator';
+import { ensureOpenocdConfig, ensureSwoHelperTcl } from './openocdConfigGenerator';
 import { syncLaunchJson, syncTasksJson } from './cortexDebugIntegration';
 import { runSetupWizard } from './quickSetupWizard';
 import { loadToolchainConfig, ALL_MCU, PROGRAMMER_INFO, ProgrammerType } from './types';
@@ -179,10 +179,11 @@ async function initExtensionContinue(toolchain: import('./types').ToolchainConfi
         await runBuild(toolchain.cmakeExe, config.buildDir, workspaceRoot);
     }
 
-    // 生成所有编程器的 OpenOCD 配置文件（不止当前选中的）
+    // 生成所有编程器的 OpenOCD 配置文件 + SWO 辅助 TCL
     for (const prog of ['dap', 'stlink', 'jlink'] as const) {
         ensureOpenocdConfig(config.mcu, prog, toolchain.openocdConfigDir);
     }
+    ensureSwoHelperTcl(toolchain.openocdConfigDir);
     syncLaunchJson(config, toolchain);
     syncTasksJson(config, toolchain);
 

@@ -82,6 +82,7 @@ export function syncLaunchJson(
             name: `[STM32 OneClick] ${config.mcu} Debug (ST-Link)`,
             ...baseConfig,
             configFiles: [
+                path.join(toolchain.openocdConfigDir, `openocd-helpers.tcl`).replace(/\\/g, '/'),
                 path.join(toolchain.openocdConfigDir, `${mcuLower}_stlink.cfg`).replace(/\\/g, '/'),
             ],
             swoConfig,

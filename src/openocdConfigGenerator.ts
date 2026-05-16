@@ -34,3 +34,26 @@ export function ensureOpenocdConfig(
 
     return filepath;
 }
+
+/** 确保 SWO 辅助 TCL 文件存在（Cortex-Debug 需要） */
+export function ensureSwoHelperTcl(configDir: string): string {
+    const helperPath = path.join(configDir, 'openocd-helpers.tcl');
+    if (!fs.existsSync(helperPath)) {
+        const content = [
+            '# Cortex-Debug SWO 辅助函数（OpenOCD v0.12+）',
+            'proc CDSWOConfigure { CDCPUFreqHz CDSWOFreqHz CDSWOOutput } {',
+            '    tpiu config internal $CDSWOOutput uart off $CDCPUFreqHz $CDSWOFreqHz',
+            '    itm port 0 on',
+            '}',
+            '',
+        ].join('\n');
+        try {
+            fs.mkdirSync(configDir, { recursive: true });
+            fs.writeFileSync(helperPath, content, 'utf-8');
+            appendLine(`[INFO] 已生成 SWO 辅助文件: ${helperPath}`);
+        } catch (err) {
+            appendLine(`[ERROR] 无法生成 ${helperPath}: ${err}`);
+        }
+    }
+    return helperPath;
+}
