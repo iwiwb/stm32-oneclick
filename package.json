@@ -1,0 +1,49 @@
+{
+  "name": "stm32-oneclick",
+  "displayName": "STM32 One-Click",
+  "description": "一键编译、烧录、调试 STM32 工程，支持 DAP/ST-Link",
+  "version": "1.0.0",
+  "publisher": "stm32-toolkit",
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": [
+    "workspaceContains:CMakeLists.txt",
+    "workspaceContains:**/*.ioc"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "stm32-oneclick.build",            "title": "STM32: 编译" },
+      { "command": "stm32-oneclick.flash",            "title": "STM32: 烧录" },
+      { "command": "stm32-oneclick.buildFlash",       "title": "STM32: 编译并烧录" },
+      { "command": "stm32-oneclick.selectMCU",        "title": "STM32: 选择芯片" },
+      { "command": "stm32-oneclick.selectProgrammer", "title": "STM32: 选择编程器" },
+      { "command": "stm32-oneclick.runSetup",         "title": "STM32: 重新运行设置向导" }
+    ],
+    "configuration": {
+      "title": "STM32 One-Click",
+      "properties": {
+        "stm32-oneclick.openocd.root": {
+          "type": "string",
+          "default": "D:/tool/DevEnv/openocd-v0.12.0-i686-w64-mingw32",
+          "description": "OpenOCD 根目录（含 bin/openocd.exe 和 share/openocd/scripts）"
+        },
+        "stm32-oneclick.stm32cubeclet.root": {
+          "type": "string",
+          "default": "D:/tool/STM32CubeCLT_1.21.0",
+          "description": "STM32CubeCLT 根目录（含 CMake/bin/cmake.exe 和 GNU-tools-for-STM32/bin）"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "tsc -p ./",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}
